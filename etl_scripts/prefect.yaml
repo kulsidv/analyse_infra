@@ -1,0 +1,67 @@
+# Welcome to your prefect.yaml file! You can use this file for storing and managing
+# configuration for deploying your flows. We recommend committing this file to source
+# control along with your flow code.
+
+# Generic metadata about this project
+name: etl_scripts
+prefect-version: 2.20.18
+
+# build section allows you to manage and build docker images
+build:
+
+# push section allows you to manage if and how this project is uploaded to remote locations
+push:
+
+# pull section allows you to provide instructions for cloning this project in remote locations
+pull:
+- prefect.deployments.steps.set_working_directory:
+    directory: /opt/prefect/etl_scripts
+
+# the deployments section allows you to provide configuration for deploying flows
+deployments:
+- name: daily-csv-to-parquet
+  version:
+  tags: []
+  description: "Запускается по расписанию. \nНаходит первый необработанный файл, обрабатывает
+    его и завершается."
+  entrypoint: ./csv-to-parquet-daily.py:scheduled_csv_to_parquet_flow
+  parameters: {}
+  work_pool:
+    name: dwh-pool
+    work_queue_name:
+    job_variables: {}
+  schedules:
+  - cron: '*/5 * * * *'
+    timezone:
+    day_or: true
+    active: true
+- name: minio-to-clickhouse
+  version:
+  tags: []
+  description:
+  entrypoint: ./parquet-to-clickhouse.py:minio_to_clickhouse
+  parameters: {}
+  work_pool:
+    name: dwh-pool
+    work_queue_name:
+    job_variables: {}
+  schedules:
+  - cron: '*/5 * * * *'
+    timezone:
+    day_or: true
+    active: true
+- name: postgres-to-clickhouse
+  version:
+  tags: []
+  description: Запускается по расписанию. Обрабатывает одну дату за раз.
+  entrypoint: ./postgres-to-clickhouse.py:postgres_to_clickhouse
+  parameters: {}
+  work_pool:
+    name: dwh-pool
+    work_queue_name:
+    job_variables: {}
+  schedules:
+  - cron: '*/5 * * * *'
+    timezone:
+    day_or: true
+    active: true

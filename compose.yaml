@@ -64,6 +64,29 @@ services:
     networks:
       - dwh_network
     restart: unless-stopped
+  
+  prefect-worker:
+    image: prefecthq/prefect:2-python3.11
+    container_name: dwh_prefect_worker
+    command: >
+      bash -c "
+        if [ -f /opt/prefect/requirements.txt ]; then
+          pip install -r /opt/prefect/requirements.txt &&
+          echo '✅ Dependencies installed'
+        fi &&
+        prefect worker start -p 'dwh-pool'
+      "
+    environment:
+      PREFECT_API_URL: http://prefect-server:4200/api
+    volumes:
+      - ./etl_scripts:/opt/prefect/etl_scripts
+      - ./requirements.txt:/opt/prefect/requirements.txt:ro
+    depends_on:
+      prefect-server:
+        condition: service_healthy
+    networks:
+      - dwh_network
+    restart: unless-stopped
 
   minio:
     image: minio/minio:latest
@@ -95,11 +118,12 @@ services:
     environment:
       CLICKHOUSE_USER: admin
       CLICKHOUSE_PASSWORD: 12345678
-      CLICKHOUSE_DB: TMP
+      CLICKHOUSE_DB: tmp
     volumes:
       - clickhouse_data:/var/lib/clickhouse
     networks:
       - dwh_network
+      - superset_network
     healthcheck:
       test: ["CMD-SHELL", "wget --spider -q http://localhost:8123/ping || exit 1"]
       interval: 5s
@@ -107,11 +131,27 @@ services:
       retries: 5
     restart: unless-stopped
 
+  superset:
+    image: apache/superset:4.0.2
+    container_name: dwh_superset
+    ports:
+      - "8088:8088"
+    environment:
+      SUPERSET_SECRET_KEY: 'dwh_practice_secret_2024'
+    volumes:
+      - superset_data:/app/superset_home
+    networks:
+      - superset_network
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   minio_data:
   clickhouse_data:
+  superset_data:
 
 networks:
   dwh_network:
+    driver: bridge
+  superset_network:
     driver: bridge
